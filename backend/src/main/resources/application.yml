@@ -5,6 +5,9 @@ spring:
     url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB}
     username: ${POSTGRES_USER}
     password: ${POSTGRES_PASSWORD}
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX:5}
+      minimum-idle: ${DB_POOL_MIN_IDLE:2}
   jpa:
     hibernate:
       ddl-auto: validate
@@ -49,6 +52,10 @@ app:
 
 server:
   port: ${PUERTO_BACKEND:${PORT:8080}}
+  tomcat:
+    threads:
+      max: ${TOMCAT_MAX_THREADS:25}
+      min-spare: 4
 
 management:
   health:
