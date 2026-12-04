@@ -13,7 +13,7 @@ La web estática compila la URL pública de la API. El navegador llama directame
 
 1. Confirma que `render.yaml` y los cambios de este despliegue estén en la rama `main` del repositorio `cristiansantiagochoquecanavide-netizen/plataforma-Eventos`.
 2. Abre [crear Blueprint en Render](https://dashboard.render.com/blueprint/new?repo=https://github.com/cristiansantiagochoquecanavide-netizen/plataforma-Eventos) y conecta GitHub si Render lo solicita.
-3. En la primera aplicación del Blueprint, introduce `ADMIN_CORREO`. Render generará `JWT_SECRET`, `ADMIN_CLAVE`, la clave de cifrado y la clave de acceso interna de IA. Guarda la contraseña inicial de administrador desde las variables de entorno de la API.
+3. En la primera aplicación del Blueprint, introduce `ADMIN_CORREO`, `CORS_ORIGENES` y `URL_FRONTEND_WEB` (puedes iniciar con `https://plataforma-eventos-web.onrender.com` y, si Render asigna un sufijo al nombre del sitio estático, actualizar esas dos variables en `plataforma-eventos-api`). Render generará `JWT_SECRET`, `ADMIN_CLAVE`, la clave de cifrado y la clave de acceso interna de IA. Guarda la contraseña inicial de administrador desde las variables de entorno de la API.
 4. Aplica el Blueprint y espera a que terminen los tres servicios y la base de datos.
 5. Abre la URL pública de `plataforma-eventos-web`.
 

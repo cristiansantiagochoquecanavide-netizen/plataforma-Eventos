@@ -62,15 +62,9 @@ services:
       - key: AUDIT_DEVELOPER_KEY_BASE64
         generateValue: true
       - key: CORS_ORIGENES
-        fromService:
-          type: web
-          name: plataforma-eventos-web
-          envVarKey: RENDER_EXTERNAL_URL
+        sync: false
       - key: URL_FRONTEND_WEB
-        fromService:
-          type: web
-          name: plataforma-eventos-web
-          envVarKey: RENDER_EXTERNAL_URL
+        sync: false
       - key: SERVICIO_IA_URL
         fromService:
           type: web

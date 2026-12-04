@@ -43,6 +43,10 @@ notificaciones:
     intervalo-ms: ${NOTIFICACIONES_INTERVALO_MS:60000}
     inicio-ms: ${NOTIFICACIONES_INICIO_MS:20000}
 
+app:
+  frontend:
+    url: ${URL_FRONTEND_WEB:http://localhost:4200}
+
 server:
   port: ${PUERTO_BACKEND:${PORT:8080}}
 

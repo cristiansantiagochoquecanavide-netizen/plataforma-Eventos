@@ -13,4 +13,4 @@ COPY --from=compilacion /aplicacion/target/backend-0.0.1-SNAPSHOT.jar aplicacion
 USER aplicacion
 
 EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "/aplicacion/aplicacion.jar"]
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=70.0", "-XX:+UseSerialGC", "-jar", "/aplicacion/aplicacion.jar"]
