@@ -1,9 +1,10 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, signal } from '@angular/core';
 import { Observable, catchError, map, tap, throwError } from 'rxjs';
+import { environment } from '../../environments/environment';
 import { UiComponentKey, UiPrivilegesResponse, UiPrivilegeState } from './ui-privileges.model';
 
-const API_PRIVILEGIOS_UI = '/api/componentes-ui/actual/privilegios';
+const API_PRIVILEGIOS_UI = `${environment.apiUrl}/componentes-ui/actual/privilegios`;
 
 @Injectable({ providedIn: 'root' })
 export class UiPrivilegesService {

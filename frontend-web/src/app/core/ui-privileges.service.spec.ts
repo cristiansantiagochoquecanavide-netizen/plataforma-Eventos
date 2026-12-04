@@ -2,6 +2,7 @@ import { effect } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject, throwError } from 'rxjs';
 import { HttpClient } from '@angular/common/http';
+import { environment } from '../../environments/environment';
 import { UiPrivilegeState } from './ui-privileges.model';
 import { UiPrivilegesService } from './ui-privileges.service';
 
@@ -35,7 +36,7 @@ describe('UiPrivilegesService', () => {
 
     service.loadForOrganization(17).subscribe();
 
-    expect(http.get).toHaveBeenCalledWith('/api/componentes-ui/actual/privilegios', {
+    expect(http.get).toHaveBeenCalledWith(`${environment.apiUrl}/componentes-ui/actual/privilegios`, {
       params: { organizacionId: 17 },
     });
 
