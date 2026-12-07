@@ -43,17 +43,29 @@ public class NotificacionEventoService {
     private final EventoRepository eventos;
     private final CredencialQrService credenciales;
     private final CorreoTransaccionalService correo;
+    private final AlertaPushService alertasPush;
 
     public NotificacionEventoService(NotificacionEventoRepository notificaciones,
                                      InscripcionRepository inscripciones,
                                      EventoRepository eventos,
                                      CredencialQrService credenciales,
                                      CorreoTransaccionalService correo) {
+        this(notificaciones, inscripciones, eventos, credenciales, correo, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public NotificacionEventoService(NotificacionEventoRepository notificaciones,
+                                     InscripcionRepository inscripciones,
+                                     EventoRepository eventos,
+                                     CredencialQrService credenciales,
+                                     CorreoTransaccionalService correo,
+                                     AlertaPushService alertasPush) {
         this.notificaciones = notificaciones;
         this.inscripciones = inscripciones;
         this.eventos = eventos;
         this.credenciales = credenciales;
         this.correo = correo;
+        this.alertasPush = alertasPush;
     }
 
     @Transactional
@@ -64,10 +76,18 @@ public class NotificacionEventoService {
         OffsetDateTime ahora = OffsetDateTime.now();
         String dedupe = "inscripcion:" + inscripcion.getId() + ":confirmacion:"
                 + inscripcion.getFechaInscripcion().toInstant().toEpochMilli();
-        crearSiNoExiste(inscripcion, tenant, TipoNotificacionEvento.CONFIRMACION_INSCRIPCION,
+        boolean creada = crearSiNoExiste(inscripcion, tenant, TipoNotificacionEvento.CONFIRMACION_INSCRIPCION,
                 "Inscripción confirmada · " + inscripcion.getEvento().getNombre(),
                 "Tu inscripción está confirmada. Adjuntamos tu credencial QR personal para el acceso al evento.",
                 ahora, dedupe);
+        if (creada && alertasPush != null) {
+            alertasPush.emitirIndividual(tenant, inscripcion.getEvento(), inscripcion.getParticipante(),
+                    com.plataformaeventos.notificaciones.modelo.AlertaPush.TipoAlertaPush.CONFIRMACION_ENTRADA,
+                    "Entrada confirmada · " + inscripcion.getEvento().getNombre(),
+                    "Tu entrada y credencial QR para " + inscripcion.getEvento().getNombre()
+                            + " ya estan listas. Fecha: " + fecha(inscripcion.getEvento().getFechaInicio())
+                            + " · Lugar: " + ubicacion(inscripcion.getEvento()) + ".");
+        }
     }
 
     @Transactional
@@ -158,12 +178,24 @@ public class NotificacionEventoService {
                             "Nuevo horario · " + evento.getNombre(),
                             "El horario del evento fue actualizado. Nueva fecha: " + fecha(evento.getFechaInicio()) + ".",
                             ahora, "evento:" + evento.getId() + ":reprogramado:" + lote + ":inscripcion:" + inscripcion.getId());
+                    if (alertasPush != null) {
+                        alertasPush.emitirIndividual(organizacion, evento, inscripcion.getParticipante(),
+                                com.plataformaeventos.notificaciones.modelo.AlertaPush.TipoAlertaPush.CAMBIO_HORARIO,
+                                "Cambio de horario · " + evento.getNombre(),
+                                "El horario de " + evento.getNombre() + " cambio. Nueva fecha: " + fecha(evento.getFechaInicio()) + ".");
+                    }
                 }
                 if (cambioEspacio) {
                     crearSiNoExiste(inscripcion, organizacion, TipoNotificacionEvento.CAMBIO_ESPACIO,
                             "Nueva ubicación · " + evento.getNombre(),
                             "La ubicación del evento fue actualizada. Nuevo lugar: " + ubicacion(evento) + ".",
                             ahora, "evento:" + evento.getId() + ":espacio:" + lote + ":inscripcion:" + inscripcion.getId());
+                    if (alertasPush != null) {
+                        alertasPush.emitirIndividual(organizacion, evento, inscripcion.getParticipante(),
+                                com.plataformaeventos.notificaciones.modelo.AlertaPush.TipoAlertaPush.CAMBIO_HORARIO,
+                                "Cambio de ubicacion · " + evento.getNombre(),
+                                "Se actualizo el lugar de " + evento.getNombre() + " a: " + ubicacion(evento) + ".");
+                    }
                 }
             }
         }

@@ -108,6 +108,23 @@ export class ConsultaEventosComponent implements OnInit {
     this.detalle.set(null);
   }
 
+  descargarCalendarioIcs() {
+    const ev = this.detalle();
+    if (!ev) return;
+    this.repechajeApi.descargarCalendarioIcs(ev.id).subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `evento-${ev.id}.ics`;
+        a.click();
+        URL.revokeObjectURL(url);
+        this.toast.exito('Archivo de calendario (.ics) descargado con recordatorios.');
+      },
+      error: (err) => this.toast.error(obtenerMensajeError(err, 'No se pudo descargar el archivo .ics')),
+    });
+  }
+
   aplicarCupon() {
     const ev = this.detalle();
     if (!ev || !this.codigoCupon.trim()) return;

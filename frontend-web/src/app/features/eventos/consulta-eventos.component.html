@@ -90,6 +90,11 @@
           <p style="margin:4px 0;"><strong>Descripción:</strong> {{ evento.descripcion || 'Sin descripción' }}</p>
           <p style="margin:4px 0;"><strong>Inicio:</strong> {{ evento.fechaInicio | date: 'dd/MM/yyyy HH:mm' }}</p>
           <p style="margin:4px 0;"><strong>Lugar:</strong> {{ evento.lugarPrincipal || 'Sin lugar asignado' }}</p>
+          <div style="margin-top:10px;">
+            <button type="button" (click)="descargarCalendarioIcs()" style="font-size:0.86rem;">
+              📅 Agregar al calendario (.ics)
+            </button>
+          </div>
         </div>
 
         @if (ponentesDetalle().length > 0) {

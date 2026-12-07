@@ -12,6 +12,7 @@ import 'features/asistencia/qr_attendance_page.dart';
 import 'features/recomendaciones/recomendaciones_model.dart';
 import 'features/recomendaciones/recomendaciones_page.dart';
 import 'features/repechaje/repechaje_models.dart';
+import 'features/repechaje/native_push_calendar.dart';
 
 const _apiUrl = String.fromEnvironment(
   'API_URL',
@@ -787,6 +788,72 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   final _shellKey = GlobalKey<ScaffoldState>();
   int _currentIndex = 0;
+  Timer? _pushTimer;
+  List<AlertaPushModel> _alertas = const [];
+  final Set<int> _notificadasIds = <int>{};
+
+  @override
+  void initState() {
+    super.initState();
+    NativePushCalendar.solicitarPermisoNotificaciones();
+    _sincronizarAlertasPush();
+    _pushTimer = Timer.periodic(
+      const Duration(seconds: 15),
+      (_) => _sincronizarAlertasPush(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _pushTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _sincronizarAlertasPush() async {
+    if (!mounted || widget.session.activeOrganization == null) return;
+    try {
+      final lista = await widget.session.listarMisAlertasPush();
+      if (!mounted) return;
+      for (final a in lista.where((x) => !x.leida)) {
+        if (_notificadasIds.add(a.id)) {
+          await NativePushCalendar.mostrarNotificacionPush(
+            id: a.id,
+            titulo: a.titulo,
+            cuerpo: a.mensaje,
+          );
+        }
+      }
+      if (mounted) setState(() => _alertas = lista);
+    } catch (_) {}
+  }
+
+  void _abrirBandejaAlertas() {
+    _sincronizarAlertasPush();
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => AlertasPushSheet(
+          alertas: _alertas,
+          onRefresh: () async {
+            await _sincronizarAlertasPush();
+            setSheetState(() {});
+          },
+          onMarcarLeida: (id) async {
+            await widget.session.marcarAlertaPushLeida(id);
+            await _sincronizarAlertasPush();
+            setSheetState(() {});
+          },
+          onMarcarTodas: () async {
+            await widget.session.marcarTodasAlertasPushLeidas();
+            await _sincronizarAlertasPush();
+            setSheetState(() {});
+          },
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -951,6 +1018,39 @@ class _HomeShellState extends State<HomeShell> {
         final selectedPrimaryIndex = primaryIndices.indexOf(selectedIndex);
         return Scaffold(
           key: _shellKey,
+          floatingActionButton: FloatingActionButton.small(
+            heroTag: 'alertas_push_fab',
+            backgroundColor: AppColors.forest,
+            foregroundColor: Colors.white,
+            tooltip: 'Alertas Push',
+            onPressed: _abrirBandejaAlertas,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                const Icon(Icons.notifications_active_outlined),
+                if (_alertas.any((a) => !a.leida))
+                  Positioned(
+                    right: -6,
+                    top: -6,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                      decoration: BoxDecoration(
+                        color: AppColors.danger,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        '${_alertas.where((a) => !a.leida).length}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
           drawer: secondaryIndices.isEmpty
               ? null
               : Drawer(
@@ -2669,6 +2769,11 @@ class _EventDetailModalState extends State<EventDetailModal> {
           backgroundColor: AppColors.forest,
         ),
       );
+      await NativePushCalendar.mostrarNotificacionPush(
+        id: widget.event.id + 50000,
+        titulo: 'Entrada confirmada · ${widget.event.name}',
+        cuerpo: 'Tu código QR (${ins.codigoQr}) está listo. Te avisaremos al abrir puertas.',
+      );
       await _loadDisponibilidad();
       widget.onInscribed?.call();
     } on ApiException catch (e) {
@@ -2806,6 +2911,40 @@ class _EventDetailModalState extends State<EventDetailModal> {
                       event.place.isEmpty ? 'Sin lugar asignado' : event.place,
                     ),
                     subtitle: const Text('Lugar'),
+                  ),
+                  const SizedBox(height: 6),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.calendar_month_rounded),
+                      label: const Text('Agregar recordatorio al calendario (.ics)'),
+                      onPressed: () async {
+                        String descripcion = event.description.isEmpty
+                            ? 'Evento gestionado desde Plataforma Eventos.'
+                            : event.description;
+                        try {
+                          await widget.session.descargarCalendarioIcs(event.id);
+                        } catch (_) {}
+                        final abierto = await NativePushCalendar.abrirCalendarioNativo(
+                          titulo: event.name,
+                          descripcion: '$descripcion\nRecuerda llevar tu código QR.',
+                          lugar: event.place,
+                          inicio: event.start,
+                          fin: event.end,
+                        );
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              abierto
+                                  ? 'Calendario abierto con recordatorio (.ics verificado).'
+                                  : 'Archivo .ics generado. Abre tu app de calendario para guardarlo.',
+                            ),
+                            backgroundColor: AppColors.forest,
+                          ),
+                        );
+                      },
+                    ),
                   ),
                   const Divider(),
                 ],
@@ -4616,6 +4755,37 @@ class SessionController extends ChangeNotifier {
     ),
   );
 
+  Future<List<AlertaPushModel>> listarMisAlertasPush({bool soloNoLeidas = false}) => _authorized(
+    (tokens, organizationId) => _api.listarMisAlertasPush(
+      tokens,
+      soloNoLeidas: soloNoLeidas,
+      organizationId: organizationId,
+    ),
+  );
+
+  Future<void> marcarAlertaPushLeida(int idAlerta) => _authorized(
+    (tokens, organizationId) => _api.marcarAlertaPushLeida(
+      tokens,
+      idAlerta,
+      organizationId: organizationId,
+    ),
+  );
+
+  Future<void> marcarTodasAlertasPushLeidas() => _authorized(
+    (tokens, organizationId) => _api.marcarTodasAlertasPushLeidas(
+      tokens,
+      organizationId: organizationId,
+    ),
+  );
+
+  Future<String> descargarCalendarioIcs(int idEvento) => _authorized(
+    (tokens, organizationId) => _api.descargarCalendarioIcs(
+      tokens,
+      idEvento,
+      organizationId: organizationId,
+    ),
+  );
+
   Future<List<InscripcionModel>> listarMisInscripciones() => _authorized(
     (tokens, organizationId) =>
         _api.listarMisInscripciones(tokens, organizationId: organizationId),
@@ -5032,6 +5202,63 @@ class ApiClient {
         if (comentario.isNotEmpty) 'comentario': comentario,
       },
     );
+  }
+
+  Future<List<AlertaPushModel>> listarMisAlertasPush(
+    SessionTokens tokens, {
+    bool soloNoLeidas = false,
+    int? organizationId,
+  }) async {
+    final response = await _get(
+      '/alertas-push/mias?soloNoLeidas=$soloNoLeidas',
+      tokens,
+      organizationId: organizationId,
+    );
+    final data = _data(response);
+    return (data as List<dynamic>)
+        .map((item) => AlertaPushModel.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<void> marcarAlertaPushLeida(
+    SessionTokens tokens,
+    int idAlerta, {
+    int? organizationId,
+  }) async {
+    await _send(
+      'PATCH',
+      '/alertas-push/$idAlerta/leer',
+      tokens,
+      organizationId: organizationId,
+    );
+  }
+
+  Future<void> marcarTodasAlertasPushLeidas(
+    SessionTokens tokens, {
+    int? organizationId,
+  }) async {
+    await _send(
+      'PATCH',
+      '/alertas-push/leer-todas',
+      tokens,
+      organizationId: organizationId,
+    );
+  }
+
+  Future<String> descargarCalendarioIcs(
+    SessionTokens tokens,
+    int idEvento, {
+    int? organizationId,
+  }) async {
+    final response = await _get(
+      '/calendario/eventos/$idEvento.ics',
+      tokens,
+      organizationId: organizationId,
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiException('No se pudo generar el archivo .ics');
+    }
+    return response.body;
   }
 
   Future<List<InscripcionModel>> listarMisInscripciones(

@@ -110,6 +110,32 @@ export interface PonenteEvento {
   ordenAparicion: number;
 }
 
+export type TipoAlertaPush =
+  | 'APERTURA_PUERTAS'
+  | 'CAMBIO_HORARIO'
+  | 'CONFIRMACION_ENTRADA'
+  | 'RECORDATORIO'
+  | 'LISTA_ESPERA';
+
+export interface AlertaPush {
+  id: number;
+  idEvento: number;
+  nombreEvento: string;
+  tipo: TipoAlertaPush;
+  titulo: string;
+  mensaje: string;
+  leida: boolean;
+  fechaCreacion: string;
+  fechaLectura?: string | null;
+}
+
+export interface DifusionPushRespuesta {
+  idEvento: number;
+  tipo: string;
+  destinatariosNotificados: number;
+  titulo: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class RepechajeApiService {
   private readonly http = inject(HttpClient);
@@ -196,5 +222,22 @@ export class RepechajeApiService {
     if (idTipoEntrada != null) params['idTipoEntrada'] = idTipoEntrada;
     if (codigoCupon && codigoCupon.trim()) params['codigoCupon'] = codigoCupon.trim();
     return this.http.post<unknown>(`${this.api}/inscripciones/eventos/${idEvento}`, {}, { params });
+  }
+
+  // Alertas Push y Calendario .ics
+  listarMisAlertasPush(soloNoLeidas = false) {
+    return this.http.get<AlertaPush[]>(`${this.api}/alertas-push/mias`, { params: { soloNoLeidas } });
+  }
+  marcarAlertaPushLeida(id: number) {
+    return this.http.patch<AlertaPush>(`${this.api}/alertas-push/${id}/leer`, {});
+  }
+  marcarTodasAlertasPushLeidas() {
+    return this.http.patch<{ actualizadas: number }>(`${this.api}/alertas-push/leer-todas`, {});
+  }
+  difundirAlertaPush(idEvento: number, body: { tipo: TipoAlertaPush; titulo?: string; mensaje?: string }) {
+    return this.http.post<DifusionPushRespuesta>(`${this.api}/alertas-push/eventos/${idEvento}/difundir`, body);
+  }
+  descargarCalendarioIcs(idEvento: number) {
+    return this.http.get(`${this.api}/calendario/eventos/${idEvento}.ics`, { responseType: 'blob' });
   }
 }

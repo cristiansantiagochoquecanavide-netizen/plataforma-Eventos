@@ -75,6 +75,35 @@
             {{ enviando() ? 'Programando…' : 'Programar para participantes' }}
           </button>
         </form>
+
+        <div style="margin-top:22px;padding-top:18px;border-top:1px solid var(--line);display:grid;gap:10px;">
+          <div>
+            <p class="eyebrow" style="margin:0;">NOTIFICACIONES PUSH EN TIEMPO REAL</p>
+            <h3 style="margin:4px 0 0;">Alertas directas al teléfono</h3>
+            <small style="color:var(--muted);">Envía alertas inmediatas al celular de todos los inscritos del evento seleccionado.</small>
+          </div>
+          <textarea
+            class="field"
+            rows="2"
+            [(ngModel)]="mensajePushPersonalizado"
+            [ngModelOptions]="{ standalone: true }"
+            placeholder="Mensaje opcional (si lo dejas vacío se usa la plantilla oficial del evento)..."
+          ></textarea>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <button type="button" class="primary" (click)="enviarPushRapido('APERTURA_PUERTAS')" [disabled]="enviandoPush()" style="color:#fff;font-size:0.84rem;">
+              🚪 Apertura de puertas
+            </button>
+            <button type="button" (click)="enviarPushRapido('CAMBIO_HORARIO')" [disabled]="enviandoPush()" style="background:var(--amber-soft);color:#784c00;font-size:0.84rem;">
+              ⏰ Cambio de horario
+            </button>
+            <button type="button" (click)="enviarPushRapido('CONFIRMACION_ENTRADA')" [disabled]="enviandoPush()" style="font-size:0.84rem;">
+              🎟️ Confirmación de entrada
+            </button>
+            <button type="button" (click)="descargarIcsEvento()" style="font-size:0.84rem;">
+              📅 Descargar .ics
+            </button>
+          </div>
+        </div>
       </section>
 
       <section class="history-column">

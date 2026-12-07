@@ -15,6 +15,8 @@ import com.plataformaeventos.inscripciones.modelo.Inscripcion;
 import com.plataformaeventos.inscripciones.repositorio.InscripcionRepository;
 import com.plataformaeventos.listaespera.modelo.ListaEspera;
 import com.plataformaeventos.listaespera.repositorio.ListaEsperaRepository;
+import com.plataformaeventos.notificaciones.modelo.AlertaPush;
+import com.plataformaeventos.notificaciones.repositorio.AlertaPushRepository;
 import com.plataformaeventos.organizaciones.modelo.MembresiaOrganizacion;
 import com.plataformaeventos.organizaciones.modelo.Organizacion;
 import com.plataformaeventos.organizaciones.repositorio.MembresiaOrganizacionRepository;
@@ -65,6 +67,7 @@ public class RepechajeDemoInicializador {
             InscripcionRepository inscripciones,
             ListaEsperaRepository listaEspera,
             EncuestaSatisfaccionRepository encuestas,
+            AlertaPushRepository alertasPush,
             TransactionTemplate tx
     ) {
         return args -> tx.executeWithoutResult(status -> {
@@ -179,7 +182,23 @@ public class RepechajeDemoInicializador {
             asegurarEncuesta(encuestas, org, eventoCupones, u3, 4, 8, "Muy buen nivel tecnico de los expositores, aunque el audio en la sala tuvo un pequeno retraso al inicio.");
             asegurarEncuesta(encuestas, org, eventoCupones, u4, 3, 7, "Contenido interesante pero el tiempo para preguntas fue un poco corto y el wifi estuvo lento.");
 
-            LOGGER.info("Datos demo de repechaje (Branding, Waitlist, Encuestas, Cupones, Ponentes) verificados.");
+            // 8. Alertas Push iniciales para probar en movil y web
+            if (!alertasPush.existsByUsuarioIdAndEventoIdAndTipoAndOrganizacionId(
+                    participantePrincipal.getId(), eventoCupones.getId(), AlertaPush.TipoAlertaPush.CONFIRMACION_ENTRADA, org.getId())) {
+                alertasPush.save(new AlertaPush(org, eventoCupones, participantePrincipal,
+                        AlertaPush.TipoAlertaPush.CONFIRMACION_ENTRADA,
+                        "Entrada confirmada · " + eventoCupones.getNombre(),
+                        "Tu entrada esta confirmada en Centro de Convenciones - Salon Principal. Lleva tu codigo QR listo."));
+            }
+            if (!alertasPush.existsByUsuarioIdAndEventoIdAndTipoAndOrganizacionId(
+                    participantePrincipal.getId(), eventoCupones.getId(), AlertaPush.TipoAlertaPush.APERTURA_PUERTAS, org.getId())) {
+                alertasPush.save(new AlertaPush(org, eventoCupones, participantePrincipal,
+                        AlertaPush.TipoAlertaPush.APERTURA_PUERTAS,
+                        "Apertura de puertas · " + eventoCupones.getNombre(),
+                        "Las puertas del Salon Principal abren 30 minutos antes del inicio. Presenta tu credencial QR en el ingreso."));
+            }
+
+            LOGGER.info("Datos demo de repechaje (Branding, Waitlist, Encuestas, Cupones, Ponentes, Alertas Push) verificados.");
         });
     }
 

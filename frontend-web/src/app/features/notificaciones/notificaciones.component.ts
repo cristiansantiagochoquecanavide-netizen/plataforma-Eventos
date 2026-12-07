@@ -1,20 +1,24 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, OnInit, computed, signal } from '@angular/core';
-import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { EventosService } from '../eventos/servicios/eventos.service';
 import { Evento } from '../eventos/modelos/evento.modelo';
 import { NotificacionesService } from './servicios/notificaciones.service';
 import { NotificacionEvento } from './modelos/notificacion-evento.modelo';
+import { RepechajeApiService, TipoAlertaPush } from '../../core/repechaje-api.service';
 
 @Component({
   selector: 'app-notificaciones',
   standalone: true,
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, FormsModule],
   templateUrl: './notificaciones.component.html',
   styleUrl: './notificaciones.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NotificacionesComponent implements OnInit {
+  private readonly repechajeApi = inject(RepechajeApiService);
+  readonly enviandoPush = signal(false);
+  mensajePushPersonalizado = '';
   readonly eventos = signal<Evento[]>([]);
   readonly notificaciones = signal<NotificacionEvento[]>([]);
   readonly cargandoEventos = signal(true);
@@ -106,6 +110,46 @@ export class NotificacionesComponent implements OnInit {
     if (!evento) return;
     this.formulario.controls.asunto.setValue(`Recordatorio · ${evento.nombre}`);
     this.cargarHistorial();
+  }
+
+  enviarPushRapido(tipo: TipoAlertaPush): void {
+    const idEvento = this.formulario.controls.idEvento.value;
+    if (idEvento == null) return;
+    this.error.set('');
+    this.mensaje.set('');
+    this.enviandoPush.set(true);
+    const custom = this.mensajePushPersonalizado.trim();
+    this.repechajeApi
+      .difundirAlertaPush(idEvento, { tipo, mensaje: custom || undefined })
+      .subscribe({
+        next: (res) => {
+          this.mensaje.set(
+            `Alerta Push "${res.titulo}" enviada al teléfono de ${res.destinatariosNotificados} participante(s) inscritos.`,
+          );
+          this.mensajePushPersonalizado = '';
+          this.enviandoPush.set(false);
+        },
+        error: (err: HttpErrorResponse) => {
+          this.error.set(err.error?.message || 'No fue posible enviar la alerta push al evento.');
+          this.enviandoPush.set(false);
+        },
+      });
+  }
+
+  descargarIcsEvento(): void {
+    const evento = this.eventoSeleccionado();
+    if (!evento) return;
+    this.repechajeApi.descargarCalendarioIcs(evento.id).subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `evento-${evento.id}.ics`;
+        a.click();
+        URL.revokeObjectURL(url);
+      },
+      error: () => this.error.set('No fue posible generar el archivo .ics del evento.'),
+    });
   }
 
   cargarHistorial(): void {

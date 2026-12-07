@@ -103,9 +103,59 @@
           </select>
         </label>
       }
-      <span class="role-chip">
-        {{ sesion.rolParaCabecera() }}
-      </span>
+      <div style="display:flex;align-items:center;gap:10px;position:relative;">
+        <button
+          type="button"
+          (click)="alternarBandejaAlertas()"
+          aria-label="Alertas y notificaciones"
+          style="position:relative;display:inline-flex;align-items:center;gap:6px;padding:8px 12px;"
+        >
+          <span class="material-symbols-outlined" style="font-size:20px;">notifications</span>
+          @if (noLeidas() > 0) {
+            <span style="background:var(--danger);color:#fff;border-radius:999px;padding:1px 7px;font-size:0.75rem;font-weight:800;">
+              {{ noLeidas() }}
+            </span>
+          }
+        </button>
+        <span class="role-chip">
+          {{ sesion.rolParaCabecera() }}
+        </span>
+
+        @if (bandejaAbierta()) {
+          <div style="position:absolute;top:48px;right:0;width:360px;max-width:90vw;max-height:420px;overflow-y:auto;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:14px;z-index:100;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+              <strong>Alertas Push ({{ noLeidas() }} nuevas)</strong>
+              @if (noLeidas() > 0) {
+                <button type="button" (click)="marcarTodasLeidas()" style="min-height:28px;padding:4px 8px;font-size:0.76rem;">
+                  Marcar todas
+                </button>
+              }
+            </div>
+            @if (alertas().length === 0) {
+              <p style="color:var(--muted);font-size:0.86rem;margin:8px 0;">No tienes alertas registradas en esta organización.</p>
+            } @else {
+              <div style="display:grid;gap:8px;">
+                @for (a of alertas(); track a.id) {
+                  <article
+                    (click)="marcarAlertaLeida(a)"
+                    [style.background]="a.leida ? '#fafcfb' : 'var(--brand-soft)'"
+                    style="padding:10px;border-radius:10px;border:1px solid var(--line);cursor:pointer;"
+                  >
+                    <div style="display:flex;justify-content:space-between;gap:6px;">
+                      <strong style="font-size:0.86rem;">{{ a.titulo }}</strong>
+                      @if (!a.leida) {
+                        <span style="color:var(--brand);font-size:0.72rem;font-weight:800;">NUEVA</span>
+                      }
+                    </div>
+                    <p style="margin:4px 0;font-size:0.82rem;color:var(--ink);">{{ a.mensaje }}</p>
+                    <small style="color:var(--muted);font-size:0.74rem;">{{ a.fechaCreacion | date: 'dd/MM HH:mm' }}</small>
+                  </article>
+                }
+              </div>
+            }
+          </div>
+        }
+      </div>
     </header>
     <router-outlet />
   </main>
