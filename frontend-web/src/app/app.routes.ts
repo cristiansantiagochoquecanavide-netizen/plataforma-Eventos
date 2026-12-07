@@ -104,6 +104,31 @@ export const routes: Routes = [
         loadComponent: () => import('./features/organizaciones/miembros-organizacion.component').then((m) => m.MiembrosOrganizacionComponent),
         canActivate: [miembrosGuard],
       },
+      {
+        path: 'branding',
+        loadComponent: () => import('./features/organizaciones/branding-organizacion.component').then((m) => m.BrandingOrganizacionComponent),
+        canActivate: [administradorGuard],
+      },
+      {
+        path: 'lista-espera',
+        loadComponent: () => import('./features/lista-espera/lista-espera.component').then((m) => m.ListaEsperaComponent),
+        canActivate: [eventosGuard],
+      },
+      {
+        path: 'encuestas',
+        loadComponent: () => import('./features/encuestas/encuestas.component').then((m) => m.EncuestasComponent),
+        canActivate: [eventosGuard],
+      },
+      {
+        path: 'cupones',
+        loadComponent: () => import('./features/cupones/cupones.component').then((m) => m.CuponesComponent),
+        canActivate: [eventosGuard],
+      },
+      {
+        path: 'ponentes',
+        loadComponent: () => import('./features/ponentes/ponentes.component').then((m) => m.PonentesComponent),
+        canActivate: [eventosGuard],
+      },
       { path: '', pathMatch: 'full', redirectTo: 'perfil' },
     ],
   },

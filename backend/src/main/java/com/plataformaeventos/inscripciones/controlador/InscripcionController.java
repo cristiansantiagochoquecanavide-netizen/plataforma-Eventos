@@ -53,10 +53,11 @@ public class InscripcionController {
     public ResponseEntity<InscripcionRespuesta> inscribirse(
             @PathVariable Long idEvento,
             @RequestParam(required = false) Long idTipoEntrada,
+            @RequestParam(required = false) String codigoCupon,
             Authentication autenticacion, HttpServletRequest request
     ) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(inscripcionService.inscribir(idEvento, autenticacion.getName(), idTipoEntrada, contextoOrganizacion.resolver(autenticacion, request)));
+                .body(inscripcionService.inscribir(idEvento, autenticacion.getName(), idTipoEntrada, codigoCupon, contextoOrganizacion.resolver(autenticacion, request)));
     }
 
     @GetMapping("/mis-inscripciones")

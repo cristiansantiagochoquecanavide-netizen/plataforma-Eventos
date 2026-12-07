@@ -40,6 +40,8 @@ public class InscripcionService {
     private final AsistenciaRepository asistenciaRepository;
     private final NotificacionEventoService notificaciones;
     private final TipoEntradaRepository tipoEntradaRepository;
+    private final com.plataformaeventos.cupones.servicio.CuponDescuentoService cuponService;
+    private final com.plataformaeventos.listaespera.servicio.ListaEsperaService listaEsperaService;
 
     public InscripcionService(
             InscripcionRepository inscripcionRepository,
@@ -47,7 +49,7 @@ public class InscripcionService {
             UsuarioRepository usuarioRepository,
             AsistenciaRepository asistenciaRepository
     ) {
-        this(inscripcionRepository, eventoRepository, usuarioRepository, asistenciaRepository, null, null);
+        this(inscripcionRepository, eventoRepository, usuarioRepository, asistenciaRepository, null, null, null, null);
     }
 
     public InscripcionService(
@@ -57,7 +59,18 @@ public class InscripcionService {
             AsistenciaRepository asistenciaRepository,
             NotificacionEventoService notificaciones
     ) {
-        this(inscripcionRepository, eventoRepository, usuarioRepository, asistenciaRepository, notificaciones, null);
+        this(inscripcionRepository, eventoRepository, usuarioRepository, asistenciaRepository, notificaciones, null, null, null);
+    }
+
+    public InscripcionService(
+            InscripcionRepository inscripcionRepository,
+            EventoRepository eventoRepository,
+            UsuarioRepository usuarioRepository,
+            AsistenciaRepository asistenciaRepository,
+            NotificacionEventoService notificaciones,
+            TipoEntradaRepository tipoEntradaRepository
+    ) {
+        this(inscripcionRepository, eventoRepository, usuarioRepository, asistenciaRepository, notificaciones, tipoEntradaRepository, null, null);
     }
 
     @Autowired
@@ -67,7 +80,9 @@ public class InscripcionService {
             UsuarioRepository usuarioRepository,
             AsistenciaRepository asistenciaRepository,
             NotificacionEventoService notificaciones,
-            TipoEntradaRepository tipoEntradaRepository
+            TipoEntradaRepository tipoEntradaRepository,
+            com.plataformaeventos.cupones.servicio.CuponDescuentoService cuponService,
+            com.plataformaeventos.listaespera.servicio.ListaEsperaService listaEsperaService
     ) {
         this.inscripcionRepository = inscripcionRepository;
         this.eventoRepository = eventoRepository;
@@ -75,6 +90,8 @@ public class InscripcionService {
         this.asistenciaRepository = asistenciaRepository;
         this.notificaciones = notificaciones;
         this.tipoEntradaRepository = tipoEntradaRepository;
+        this.cuponService = cuponService;
+        this.listaEsperaService = listaEsperaService;
     }
 
     @Transactional
@@ -90,6 +107,12 @@ public class InscripcionService {
     @Transactional
     @com.plataformaeventos.audit.servicio.OperacionAuditable(modulo = "INSCRIPCIONES", entidad = "INSCRIPCION", accion = "CREAR")
     public InscripcionRespuesta inscribir(Long idEvento, String correoUsuario, Long idTipoEntrada, Organizacion organizacion) {
+        return inscribir(idEvento, correoUsuario, idTipoEntrada, null, organizacion);
+    }
+
+    @Transactional
+    @com.plataformaeventos.audit.servicio.OperacionAuditable(modulo = "INSCRIPCIONES", entidad = "INSCRIPCION", accion = "CREAR")
+    public InscripcionRespuesta inscribir(Long idEvento, String correoUsuario, Long idTipoEntrada, String codigoCupon, Organizacion organizacion) {
         Usuario participante = buscarUsuario(correoUsuario);
         Evento evento = (organizacion == null ? eventoRepository.findById(idEvento) : inscripcionRepository.bloquearEvento(idEvento, organizacion.getId()))
                 .orElseThrow(() -> new ExcepcionNoEncontrado("Evento no encontrado con identificador " + idEvento));
@@ -140,6 +163,7 @@ public class InscripcionService {
             String nuevoCodigo = generarCodigoQr(idEvento, participante.getId());
             existente.reactivar(nuevoCodigo);
             if (tipoEntrada != null) existente.setTipoEntrada(tipoEntrada);
+            aplicarCuponSiCorresponde(existente, codigoCupon, idEvento, organizacion);
             if (organizacion != null) existente.asignarOrganizacion(organizacion);
             Inscripcion guardada = inscripcionRepository.save(existente);
             if (notificaciones != null && organizacion != null) notificaciones.programarConfirmacion(guardada, organizacion);
@@ -150,10 +174,18 @@ public class InscripcionService {
         String codigoQr = generarCodigoQr(idEvento, participante.getId());
         Inscripcion nuevaInscripcion = new Inscripcion(evento, participante, codigoQr);
         if (tipoEntrada != null) nuevaInscripcion.setTipoEntrada(tipoEntrada);
+        aplicarCuponSiCorresponde(nuevaInscripcion, codigoCupon, idEvento, organizacion);
         if (organizacion != null) nuevaInscripcion.asignarOrganizacion(organizacion);
         Inscripcion guardada = inscripcionRepository.save(nuevaInscripcion);
         if (notificaciones != null && organizacion != null) notificaciones.programarConfirmacion(guardada, organizacion);
         return InscripcionRespuesta.desdeEntidad(guardada);
+    }
+
+    private void aplicarCuponSiCorresponde(Inscripcion inscripcion, String codigoCupon, Long idEvento, Organizacion organizacion) {
+        if (codigoCupon == null || codigoCupon.isBlank() || cuponService == null || organizacion == null) return;
+        var cupon = cuponService.validarYConsumir(codigoCupon, idEvento, organizacion);
+        var descuento = cupon.calcularDescuento(inscripcion.getMontoPagado());
+        inscripcion.aplicarCupon(cupon, descuento);
     }
 
     @Transactional(readOnly = true)
@@ -212,7 +244,11 @@ public class InscripcionService {
 
         inscripcion.cancelar();
         if (notificaciones != null && organizacion != null) notificaciones.cancelarPendientesInscripcion(inscripcion, organizacion);
-        return InscripcionRespuesta.desdeEntidad(inscripcionRepository.save(inscripcion));
+        Inscripcion guardada = inscripcionRepository.save(inscripcion);
+        if (listaEsperaService != null && organizacion != null) {
+            listaEsperaService.promoverSiguienteSiHayCupo(evento, organizacion);
+        }
+        return InscripcionRespuesta.desdeEntidad(guardada);
     }
 
     @Transactional(readOnly = true)

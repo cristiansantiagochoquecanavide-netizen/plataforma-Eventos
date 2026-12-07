@@ -62,6 +62,23 @@ public class Inscripcion {
     @Column(name = "monto_pagado", nullable = false, precision = 10, scale = 2)
     private BigDecimal montoPagado = BigDecimal.ZERO;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "id_cupon")
+    private com.plataformaeventos.cupones.modelo.CuponDescuento cupon;
+
+    @Column(name = "descuento_aplicado", nullable = false, precision = 10, scale = 2)
+    private BigDecimal descuentoAplicado = BigDecimal.ZERO;
+
+    public com.plataformaeventos.cupones.modelo.CuponDescuento getCupon() { return cupon; }
+    public BigDecimal getDescuentoAplicado() { return descuentoAplicado != null ? descuentoAplicado : BigDecimal.ZERO; }
+    public void aplicarCupon(com.plataformaeventos.cupones.modelo.CuponDescuento cupon, BigDecimal descuento) {
+        this.cupon = cupon;
+        this.descuentoAplicado = descuento != null ? descuento : BigDecimal.ZERO;
+        BigDecimal base = this.tipoEntrada != null && this.tipoEntrada.getPrecio() != null
+                ? this.tipoEntrada.getPrecio() : getMontoPagado();
+        this.montoPagado = base.subtract(this.descuentoAplicado).max(BigDecimal.ZERO);
+    }
+
     public String getCategoriaEntrada() { return categoriaEntrada; }
     public TipoEntrada getTipoEntrada() { return tipoEntrada; }
     public void setTipoEntrada(TipoEntrada tipoEntrada) { 

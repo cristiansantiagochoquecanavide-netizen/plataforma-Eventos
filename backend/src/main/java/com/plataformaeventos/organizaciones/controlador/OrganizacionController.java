@@ -51,4 +51,17 @@ public class OrganizacionController {
     public ResponseEntity<Void> cambiarEstadoMembresia(@PathVariable Long idOrganizacion, @PathVariable Long idUsuario, @RequestParam boolean activo, Authentication auth, HttpServletRequest request) {
         service.cambiarEstadoMembresia(idOrganizacion, idUsuario, activo, auth, request); return ResponseEntity.noContent().build();
     }
+
+    @GetMapping("/branding")
+    public ResponseEntity<OrganizacionRespuesta> obtenerBranding(Authentication auth, HttpServletRequest request) {
+        return ResponseEntity.ok(service.obtenerBrandingActivo(auth, request));
+    }
+
+    @PutMapping("/branding")
+    @PreAuthorize("@contextoOrganizacion.esAdministrador(authentication, #request)")
+    public ResponseEntity<OrganizacionRespuesta> actualizarBranding(
+            @Valid @RequestBody com.plataformaeventos.organizaciones.dto.ActualizarBrandingSolicitud solicitud,
+            Authentication auth, HttpServletRequest request) {
+        return ResponseEntity.ok(service.actualizarBranding(solicitud, auth, request));
+    }
 }

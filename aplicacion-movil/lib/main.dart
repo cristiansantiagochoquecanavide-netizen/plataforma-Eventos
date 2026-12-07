@@ -11,6 +11,7 @@ import 'core/ui_privileges/ui_privilege_widgets.dart';
 import 'features/asistencia/qr_attendance_page.dart';
 import 'features/recomendaciones/recomendaciones_model.dart';
 import 'features/recomendaciones/recomendaciones_page.dart';
+import 'features/repechaje/repechaje_models.dart';
 
 const _apiUrl = String.fromEnvironment(
   'API_URL',
@@ -2582,14 +2583,39 @@ class EventDetailModal extends StatefulWidget {
 
 class _EventDetailModalState extends State<EventDetailModal> {
   DisponibilidadModel? _disponibilidad;
+  List<PonenteEventoModel> _ponentes = const [];
+  ValidacionCuponModel? _cuponValidado;
+  ListaEsperaEntradaModel? _waitlistEntrada;
+  final _cuponController = TextEditingController();
+  final _comentarioController = TextEditingController();
+  int _estrellas = 5;
   bool _loading = true;
   bool _inscribiendo = false;
+  bool _validandoCupon = false;
+  bool _uniendoWaitlist = false;
+  bool _enviandoEncuesta = false;
+  bool _encuestaEnviada = false;
   String? _error;
 
   @override
   void initState() {
     super.initState();
     _loadDisponibilidad();
+    _loadPonentes();
+  }
+
+  @override
+  void dispose() {
+    _cuponController.dispose();
+    _comentarioController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadPonentes() async {
+    try {
+      final list = await widget.session.listarPonentesEvento(widget.event.id);
+      if (mounted) setState(() => _ponentes = list);
+    } catch (_) {}
   }
 
   Future<void> _loadDisponibilidad() async {
@@ -2606,13 +2632,36 @@ class _EventDetailModalState extends State<EventDetailModal> {
     }
   }
 
+  Future<void> _validarCupon() async {
+    final code = _cuponController.text.trim();
+    if (code.isEmpty) return;
+    setState(() {
+      _validandoCupon = true;
+      _error = null;
+    });
+    try {
+      final res = await widget.session.validarCupon(widget.event.id, code);
+      if (mounted) setState(() => _cuponValidado = res);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _validandoCupon = false);
+    }
+  }
+
   Future<void> _inscribir() async {
     setState(() {
       _inscribiendo = true;
       _error = null;
     });
     try {
-      final ins = await widget.session.inscribirAEvento(widget.event.id);
+      final codigo = _cuponValidado != null && _cuponValidado!.valido
+          ? _cuponValidado!.codigo
+          : null;
+      final ins = await widget.session.inscribirAEvento(
+        widget.event.id,
+        codigoCupon: codigo,
+      );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -2631,6 +2680,59 @@ class _EventDetailModalState extends State<EventDetailModal> {
       }
     } finally {
       if (mounted) setState(() => _inscribiendo = false);
+    }
+  }
+
+  Future<void> _unirseWaitlist() async {
+    setState(() {
+      _uniendoWaitlist = true;
+      _error = null;
+    });
+    try {
+      final res = await widget.session.unirseListaEspera(widget.event.id);
+      if (!mounted) return;
+      setState(() => _waitlistEntrada = res);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Te uniste a la lista de espera en posición #${res.posicion ?? 1}'),
+          backgroundColor: AppColors.forest,
+        ),
+      );
+    } on ApiException catch (e) {
+      if (mounted) {
+        setState(() => _error = e.message);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message), backgroundColor: AppColors.danger),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _uniendoWaitlist = false);
+    }
+  }
+
+  Future<void> _enviarEncuesta() async {
+    setState(() {
+      _enviandoEncuesta = true;
+      _error = null;
+    });
+    try {
+      await widget.session.enviarEncuesta(
+        widget.event.id,
+        _estrellas,
+        _comentarioController.text.trim(),
+      );
+      if (!mounted) return;
+      setState(() => _encuestaEnviada = true);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('¡Gracias! Tu encuesta de satisfacción fue enviada.'),
+          backgroundColor: AppColors.forest,
+        ),
+      );
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _enviandoEncuesta = false);
     }
   }
 
@@ -2709,6 +2811,69 @@ class _EventDetailModalState extends State<EventDetailModal> {
                 ],
               ),
             ),
+            if (_ponentes.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(
+                'Ponentes invitados (${_ponentes.length})',
+                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+              ),
+              const SizedBox(height: 8),
+              ..._ponentes.map(
+                (p) => Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    border: Border.all(color: Colors.grey.shade300),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        backgroundColor: AppColors.forest,
+                        foregroundColor: Colors.white,
+                        child: Text(
+                          p.nombreCompleto.isNotEmpty
+                              ? p.nombreCompleto[0].toUpperCase()
+                              : 'P',
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              p.nombreCompleto,
+                              style: const TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            if (p.especialidad.isNotEmpty || p.empresa.isNotEmpty)
+                              Text(
+                                [p.especialidad, p.empresa]
+                                    .where((s) => s.isNotEmpty)
+                                    .join(' · '),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.grey.shade700,
+                                ),
+                              ),
+                            if (p.temaCharla.isNotEmpty)
+                              Text(
+                                'Charla: ${p.temaCharla}',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.forest,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 4),
             // Sección CU11: Aforo y Control de Cupos
             if (_loading)
@@ -2785,7 +2950,7 @@ class _EventDetailModalState extends State<EventDetailModal> {
                   ),
                 ),
               const SizedBox(height: 12),
-              if (_disponibilidad!.estaInscrito)
+              if (_disponibilidad!.estaInscrito) ...[
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(
@@ -2811,13 +2976,129 @@ class _EventDetailModalState extends State<EventDetailModal> {
                       ),
                     ],
                   ),
-                )
-              else
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.canvas,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.grey.shade300),
+                  ),
+                  child: _encuestaEnviada
+                      ? const Row(
+                          children: [
+                            Icon(Icons.star_rounded, color: AppColors.amber),
+                            SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                '¡Gracias por calificar este evento!',
+                                style: TextStyle(fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                          ],
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Califica tu experiencia',
+                              style: TextStyle(fontWeight: FontWeight.w800),
+                            ),
+                            const SizedBox(height: 6),
+                            Row(
+                              children: List.generate(5, (i) {
+                                final star = i + 1;
+                                return IconButton(
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                                  icon: Icon(
+                                    star <= _estrellas
+                                        ? Icons.star_rounded
+                                        : Icons.star_border_rounded,
+                                    color: AppColors.amber,
+                                    size: 28,
+                                  ),
+                                  onPressed: () => setState(() => _estrellas = star),
+                                );
+                              }),
+                            ),
+                            TextField(
+                              controller: _comentarioController,
+                              maxLines: 2,
+                              decoration: const InputDecoration(
+                                hintText: 'Comentario opcional...',
+                                isDense: true,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton.icon(
+                                onPressed: _enviandoEncuesta ? null : _enviarEncuesta,
+                                icon: const Icon(Icons.rate_review_outlined),
+                                label: Text(
+                                  _enviandoEncuesta
+                                      ? 'Enviando...'
+                                      : 'Enviar encuesta ($_estrellas ★)',
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
+              ] else if (_disponibilidad!.tieneCupo) ...[
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _cuponController,
+                        textCapitalization: TextCapitalization.characters,
+                        decoration: const InputDecoration(
+                          labelText: '¿Tienes un cupón?',
+                          hintText: 'Ej: BIENVENIDA20',
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    OutlinedButton(
+                      onPressed: _validandoCupon ? null : _validarCupon,
+                      child: Text(_validandoCupon ? '...' : 'Aplicar'),
+                    ),
+                  ],
+                ),
+                if (_cuponValidado != null) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: _cuponValidado!.valido
+                          ? Colors.green.shade50
+                          : Colors.red.shade50,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      _cuponValidado!.valido
+                          ? '${_cuponValidado!.mensaje} · Descuento: -Bs ${_cuponValidado!.descuentoAplicado.toStringAsFixed(2)} · Total: Bs ${_cuponValidado!.precioFinal.toStringAsFixed(2)}'
+                          : _cuponValidado!.mensaje,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: _cuponValidado!.valido
+                            ? Colors.green.shade900
+                            : Colors.red.shade900,
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 10),
                 UiEnabledBuilder(
                   service: widget.session.uiPrivileges,
                   privilege: 'event.registration.create',
-                  businessDisabled:
-                      !_disponibilidad!.tieneCupo || _inscribiendo,
+                  businessDisabled: _inscribiendo,
                   builder: (context, enabled) => SizedBox(
                     width: double.infinity,
                     child: FilledButton.icon(
@@ -2835,13 +3116,51 @@ class _EventDetailModalState extends State<EventDetailModal> {
                       label: Text(
                         _inscribiendo
                             ? 'Inscribiendo...'
-                            : (_disponibilidad!.tieneCupo
-                                  ? 'Inscribirme al evento'
-                                  : 'Cupos agotados'),
+                            : 'Inscribirme al evento',
                       ),
                     ),
                   ),
                 ),
+              ] else ...[
+                if (_waitlistEntrada != null)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.amber.shade50,
+                      border: Border.all(color: AppColors.amber),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.hourglass_top_rounded, color: AppColors.amber),
+                        const SizedBox(width: 8),
+                        Text(
+                          'En lista de espera · Posición #${_waitlistEntrada!.posicion ?? 1}',
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.amber,
+                        foregroundColor: Colors.black87,
+                      ),
+                      onPressed: _uniendoWaitlist ? null : _unirseWaitlist,
+                      icon: const Icon(Icons.queue_rounded),
+                      label: Text(
+                        _uniendoWaitlist
+                            ? 'Registrando...'
+                            : 'Unirme a lista de espera',
+                      ),
+                    ),
+                  ),
+              ],
             ],
           ],
         ),
@@ -4253,9 +4572,48 @@ class SessionController extends ChangeNotifier {
         _api.listRecommendedEvents(tokens, organizationId: organizationId),
   );
 
-  Future<InscripcionModel> inscribirAEvento(int idEvento) => _authorized(
-    (tokens, organizationId) =>
-        _api.inscribirAEvento(tokens, idEvento, organizationId: organizationId),
+  Future<InscripcionModel> inscribirAEvento(int idEvento, {String? codigoCupon}) => _authorized(
+    (tokens, organizationId) => _api.inscribirAEvento(
+      tokens,
+      idEvento,
+      codigoCupon: codigoCupon,
+      organizationId: organizationId,
+    ),
+  );
+
+  Future<List<PonenteEventoModel>> listarPonentesEvento(int idEvento) => _authorized(
+    (tokens, organizationId) => _api.listarPonentesEvento(
+      tokens,
+      idEvento,
+      organizationId: organizationId,
+    ),
+  );
+
+  Future<ValidacionCuponModel> validarCupon(int idEvento, String codigo) => _authorized(
+    (tokens, organizationId) => _api.validarCupon(
+      tokens,
+      idEvento,
+      codigo,
+      organizationId: organizationId,
+    ),
+  );
+
+  Future<ListaEsperaEntradaModel> unirseListaEspera(int idEvento) => _authorized(
+    (tokens, organizationId) => _api.unirseListaEspera(
+      tokens,
+      idEvento,
+      organizationId: organizationId,
+    ),
+  );
+
+  Future<void> enviarEncuesta(int idEvento, int calificacion, String comentario) => _authorized(
+    (tokens, organizationId) => _api.enviarEncuesta(
+      tokens,
+      idEvento,
+      calificacion,
+      comentario,
+      organizationId: organizationId,
+    ),
   );
 
   Future<List<InscripcionModel>> listarMisInscripciones() => _authorized(
@@ -4596,15 +4954,84 @@ class ApiClient {
   Future<InscripcionModel> inscribirAEvento(
     SessionTokens tokens,
     int idEvento, {
+    String? codigoCupon,
     int? organizationId,
   }) async {
+    final query = codigoCupon != null && codigoCupon.trim().isNotEmpty
+        ? '?codigoCupon=${Uri.encodeQueryComponent(codigoCupon.trim())}'
+        : '';
     final response = await _send(
       'POST',
-      '/inscripciones/eventos/$idEvento',
+      '/inscripciones/eventos/$idEvento$query',
       tokens,
       organizationId: organizationId,
     );
     return InscripcionModel.fromJson(_data(response) as Map<String, dynamic>);
+  }
+
+  Future<List<PonenteEventoModel>> listarPonentesEvento(
+    SessionTokens tokens,
+    int idEvento, {
+    int? organizationId,
+  }) async {
+    final response = await _get(
+      '/ponentes/eventos/$idEvento',
+      tokens,
+      organizationId: organizationId,
+    );
+    final data = _data(response);
+    return (data as List<dynamic>)
+        .map((item) => PonenteEventoModel.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<ValidacionCuponModel> validarCupon(
+    SessionTokens tokens,
+    int idEvento,
+    String codigo, {
+    int? organizationId,
+  }) async {
+    final response = await _send(
+      'POST',
+      '/cupones/validar',
+      tokens,
+      organizationId: organizationId,
+      body: {'idEvento': idEvento, 'codigo': codigo},
+    );
+    return ValidacionCuponModel.fromJson(_data(response) as Map<String, dynamic>);
+  }
+
+  Future<ListaEsperaEntradaModel> unirseListaEspera(
+    SessionTokens tokens,
+    int idEvento, {
+    int? organizationId,
+  }) async {
+    final response = await _send(
+      'POST',
+      '/lista-espera/eventos/$idEvento',
+      tokens,
+      organizationId: organizationId,
+    );
+    return ListaEsperaEntradaModel.fromJson(_data(response) as Map<String, dynamic>);
+  }
+
+  Future<void> enviarEncuesta(
+    SessionTokens tokens,
+    int idEvento,
+    int calificacion,
+    String comentario, {
+    int? organizationId,
+  }) async {
+    await _send(
+      'POST',
+      '/encuestas/eventos/$idEvento',
+      tokens,
+      organizationId: organizationId,
+      body: {
+        'calificacion': calificacion,
+        if (comentario.isNotEmpty) 'comentario': comentario,
+      },
+    );
   }
 
   Future<List<InscripcionModel>> listarMisInscripciones(

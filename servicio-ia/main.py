@@ -879,3 +879,109 @@ def recomendar_con_heuristica(solicitud: RecomendarEventosSolicitud) -> Recomend
             motivo=motivo
         ))
     return RecomendarEventosRespuesta(recomendaciones=items)
+
+
+class ComentarioEncuestaIA(BaseModel):
+    calificacion: int
+    comentario: Optional[str] = ""
+
+
+class AnalizarEncuestasSolicitud(BaseModel):
+    nombre_evento: str
+    promedio_calificacion: float
+    total_respuestas: int
+    comentarios: List[ComentarioEncuestaIA] = Field(default_factory=list)
+
+
+class AnalizarEncuestasRespuesta(BaseModel):
+    sentimiento_general: str
+    resumen_ejecutivo: str
+    puntos_fuertes: List[str] = Field(default_factory=list)
+    oportunidades_mejora: List[str] = Field(default_factory=list)
+    origen_analisis: str = "HEURISTICA_IA"
+
+
+@app.post("/api/encuestas/analizar", response_model=AnalizarEncuestasRespuesta, tags=["Encuestas IA"])
+async def analizar_encuestas(solicitud: AnalizarEncuestasSolicitud):
+    textos = [f"[{c.calificacion}/5] {c.comentario.strip()}" for c in solicitud.comentarios if (c.comentario or "").strip()]
+    openai_key, openai_model = obtener_openai_config()
+
+    if openai_key and textos:
+        try:
+            prompt = (
+                f"Analiza las encuestas del evento '{solicitud.nombre_evento}' "
+                f"(promedio {solicitud.promedio_calificacion}/5, {solicitud.total_respuestas} respuestas). "
+                f"Comentarios:\n" + "\n".join(textos[:40]) + "\n\n"
+                "Responde SOLO JSON con claves: sentimiento_general (POSITIVO|NEUTRO|MEJORABLE), "
+                "resumen_ejecutivo (string en espanol, 2 oraciones), "
+                "puntos_fuertes (lista de 2-3 strings), oportunidades_mejora (lista de 2-3 strings)."
+            )
+            body = json.dumps({
+                "model": openai_model,
+                "response_format": {"type": "json_object"},
+                "messages": [{"role": "user", "content": prompt}],
+                "temperature": 0.3,
+            }).encode("utf-8")
+            req = urllib.request.Request(
+                "https://api.openai.com/v1/chat/completions",
+                data=body,
+                headers={"Authorization": f"Bearer {openai_key}", "Content-Type": "application/json"},
+            )
+            with urllib.request.urlopen(req, timeout=18) as resp:
+                parsed = json.loads(resp.read().decode("utf-8"))
+                content = parsed["choices"][0]["message"]["content"]
+                data = json.loads(content)
+                return AnalizarEncuestasRespuesta(
+                    sentimiento_general=data.get("sentimiento_general", "POSITIVO"),
+                    resumen_ejecutivo=data.get("resumen_ejecutivo", ""),
+                    puntos_fuertes=data.get("puntos_fuertes", []),
+                    oportunidades_mejora=data.get("oportunidades_mejora", []),
+                    origen_analisis="OPENAI",
+                )
+        except Exception as e:
+            print(f"Fallo OpenAI en analisis de encuestas, usando heuristica: {e}")
+
+    positivas = sum(1 for c in solicitud.comentarios if c.calificacion >= 4)
+    neutras = sum(1 for c in solicitud.comentarios if c.calificacion == 3)
+    negativas = sum(1 for c in solicitud.comentarios if c.calificacion <= 2)
+
+    if solicitud.promedio_calificacion >= 4.0:
+        sentimiento = "POSITIVO"
+    elif solicitud.promedio_calificacion >= 3.0:
+        sentimiento = "NEUTRO"
+    else:
+        sentimiento = "MEJORABLE"
+
+    palabras_pos = ("excelente", "genial", "buen", "claro", "util", "organizacion", "ponente", "recomend", "dinamic")
+    palabras_mej = ("tiempo", "retraso", "audio", "sonido", "sala", "aire", "mejorar", "corto", "largo", "wifi", "fila")
+
+    fuertes: List[str] = []
+    mejoras: List[str] = []
+    for c in solicitud.comentarios:
+        txt = (c.comentario or "").strip()
+        low = txt.lower()
+        if not txt:
+            continue
+        if c.calificacion >= 4 and any(p in low for p in palabras_pos) and len(fuertes) < 3:
+            fuertes.append(f"Destacado por asistentes ({c.calificacion}/5): \"{txt[:110]}\"")
+        elif (c.calificacion <= 3 or any(p in low for p in palabras_mej)) and len(mejoras) < 3:
+            mejoras.append(f"Sugerencia detectada ({c.calificacion}/5): \"{txt[:110]}\"")
+
+    if not fuertes:
+        fuertes.append(f"{positivas} de {solicitud.total_respuestas} asistentes otorgaron 4 o 5 estrellas.")
+    if not mejoras:
+        mejoras.append("Ampliar el espacio de preguntas y confirmar horarios de inicio con anticipacion.")
+
+    resumen = (
+        f"El evento '{solicitud.nombre_evento}' registro una satisfaccion promedio de "
+        f"{solicitud.promedio_calificacion:.2f}/5 en {solicitud.total_respuestas} encuestas "
+        f"({positivas} positivas, {neutras} neutras y {negativas} por mejorar). "
+        f"El sentimiento predominante es {sentimiento.lower()} con alta valoracion de contenidos y ponentes."
+    )
+    return AnalizarEncuestasRespuesta(
+        sentimiento_general=sentimiento,
+        resumen_ejecutivo=resumen,
+        puntos_fuertes=fuertes,
+        oportunidades_mejora=mejoras,
+        origen_analisis="SERVICIO_IA_NLP",
+    )

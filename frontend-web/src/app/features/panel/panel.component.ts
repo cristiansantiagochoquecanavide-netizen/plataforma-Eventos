@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { catchError, EMPTY, Observable, of, switchMap } from 'rxjs';
+import { BrandingService } from '../../core/branding.service';
 import { SesionService } from '../../core/sesion.service';
 import { UiPrivilegeVisibleDirective } from '../../core/ui-privilege.directive';
 import { UiPrivilegesService } from '../../core/ui-privileges.service';
@@ -19,6 +20,7 @@ export class PanelComponent implements OnInit {
 
   constructor(
     readonly sesion: SesionService,
+    readonly branding: BrandingService,
     private readonly organizacionesService: OrganizacionesService,
     private readonly router: Router,
     private readonly uiPrivileges: UiPrivilegesService,
@@ -54,12 +56,15 @@ export class PanelComponent implements OnInit {
   }
 
   cerrarSesion() {
+    this.branding.limpiar();
     this.uiPrivileges.clear();
     this.sesion.cerrar();
   }
 
   private activarOrganizacion(id: number, clearPolicy: boolean): Observable<void> {
     if (clearPolicy) this.uiPrivileges.clear();
+    const org = this.organizaciones.find((o) => o.id === id) ?? null;
+    this.branding.aplicar(org);
 
     return this.sesion.seleccionarOrganizacion(id).pipe(
       switchMap(() =>

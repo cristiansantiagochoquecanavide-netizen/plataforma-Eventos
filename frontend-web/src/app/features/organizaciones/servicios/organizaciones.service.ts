@@ -1,7 +1,12 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../../environments/environment';
-import { AgregarMembresiaSolicitud, Membresia, Organizacion } from '../modelos/organizacion.modelo';
+import {
+  ActualizarBrandingSolicitud,
+  AgregarMembresiaSolicitud,
+  Membresia,
+  Organizacion,
+} from '../modelos/organizacion.modelo';
 
 @Injectable({ providedIn: 'root' })
 export class OrganizacionesService {
@@ -10,6 +15,14 @@ export class OrganizacionesService {
 
   listarMias() {
     return this.http.get<Organizacion[]>(`${this.url}/organizaciones/mias`);
+  }
+
+  obtenerBranding() {
+    return this.http.get<Organizacion>(`${this.url}/organizaciones/branding`);
+  }
+
+  actualizarBranding(solicitud: ActualizarBrandingSolicitud) {
+    return this.http.put<Organizacion>(`${this.url}/organizaciones/branding`, solicitud);
   }
 
   listarMiembros() {

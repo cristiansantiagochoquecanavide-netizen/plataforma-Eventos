@@ -1,14 +1,14 @@
 <section class="page-heading">
   <p class="eyebrow">Gestión de Eventos, Programación y Recursos</p>
   <h1>Consulta y Búsqueda de Eventos</h1>
-  <p>Encuentra actividades por nombre o categoría y revisa su información.</p>
+  <p>Encuentra actividades por nombre o categoría, revisa ponentes, aplica cupones o únete a la lista de espera.</p>
 </section>
 
 <section class="card" style="padding: 20px; margin-bottom: 22px;">
   <form (ngSubmit)="buscar()" style="display: grid; grid-template-columns: minmax(220px, 1fr) 220px auto auto; gap: 12px; align-items: end;">
     <label>
       Buscar por título o nombre
-      <input [(ngModel)]="termino" name="termino" placeholder="Ej: Congreso, Hackathon..." />
+      <input [(ngModel)]="termino" name="termino" placeholder="Ej: Congreso, Masterclass..." />
     </label>
     <label>
       Categoría
@@ -19,7 +19,7 @@
         }
       </select>
     </label>
-    <button class="primary" type="submit" [disabled]="cargando()">
+    <button class="primary" type="submit" [disabled]="cargando()" style="color:#fff;">
       {{ cargando() ? 'Buscando...' : 'Buscar' }}
     </button>
     <button type="button" (click)="limpiar()">Limpiar</button>
@@ -76,7 +76,7 @@
 
 @if (detalle(); as evento) {
   <div class="modal-overlay" (click)="cerrarDetalle()">
-    <div class="modal-dialog" (click)="$event.stopPropagation()">
+    <div class="modal-dialog" (click)="$event.stopPropagation()" style="max-width: 680px; max-height: 90vh; overflow-y: auto;">
       <div class="modal-header">
         <div>
           <p class="eyebrow">Detalle del evento</p>
@@ -84,32 +84,104 @@
         </div>
         <button class="btn-close" type="button" (click)="cerrarDetalle()">✕</button>
       </div>
-      <div class="modal-body">
-        <p><strong>Categoría:</strong> {{ nombreCategoria(evento) }}</p>
-        <p><strong>Descripción:</strong> {{ evento.descripcion || 'Sin descripción' }}</p>
-        <p><strong>Inicio:</strong> {{ evento.fechaInicio | date: 'dd/MM/yyyy HH:mm' }}</p>
-        @if (evento.fechaFin) {
-          <p><strong>Fin:</strong> {{ evento.fechaFin | date: 'dd/MM/yyyy HH:mm' }}</p>
-        }
-        <p><strong>Lugar:</strong> {{ evento.lugarPrincipal || 'Sin lugar asignado' }}</p>
-        <p><strong>Estado:</strong> {{ evento.estado }}</p>
+      <div class="modal-body" style="display: grid; gap: 14px;">
+        <div>
+          <p style="margin:4px 0;"><strong>Categoría:</strong> {{ nombreCategoria(evento) }}</p>
+          <p style="margin:4px 0;"><strong>Descripción:</strong> {{ evento.descripcion || 'Sin descripción' }}</p>
+          <p style="margin:4px 0;"><strong>Inicio:</strong> {{ evento.fechaInicio | date: 'dd/MM/yyyy HH:mm' }}</p>
+          <p style="margin:4px 0;"><strong>Lugar:</strong> {{ evento.lugarPrincipal || 'Sin lugar asignado' }}</p>
+        </div>
 
-        @if (evento.tiposEntrada && evento.tiposEntrada.length > 0) {
-          <div style="margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line);">
-            <p><strong>Entradas y Tarifas Disponibles:</strong></p>
-            <div style="display: grid; gap: 8px; margin-top: 8px;">
-              @for (tipo of evento.tiposEntrada; track tipo.id) {
-                <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: #f8fafc; border: 1px solid var(--line); border-radius: 8px;">
+        @if (ponentesDetalle().length > 0) {
+          <div style="padding-top: 12px; border-top: 1px solid var(--line);">
+            <p style="margin: 0 0 8px;"><strong>Ponentes invitados ({{ ponentesDetalle().length }})</strong></p>
+            <div style="display: grid; gap: 8px;">
+              @for (p of ponentesDetalle(); track p.idAsignacion) {
+                <div style="display:flex;gap:10px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff;">
+                  @if (p.fotoUrl) {
+                    <img [src]="p.fotoUrl" [alt]="p.nombreCompleto" style="width:40px;height:40px;border-radius:50%;object-fit:cover;" />
+                  } @else {
+                    <div style="width:40px;height:40px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:800;">
+                      {{ p.nombreCompleto.slice(0, 1).toUpperCase() }}
+                    </div>
+                  }
                   <div>
-                    <strong style="color: var(--ink);">{{ tipo.nombre }}</strong>
-                    <small style="display: block; color: var(--muted);">{{ tipo.descripcion || 'Acceso al evento' }} • Cupos: {{ tipo.cuposDisponibles }} disponibles</small>
-                  </div>
-                  <div style="text-align: right;">
-                    <span style="font-weight: 800; font-size: 1.05rem; color: #059669;">{{ tipo.precio > 0 ? (tipo.precio | number: '1.2-2') + ' Bs' : 'GRATIS' }}</span>
+                    <strong>{{ p.nombreCompleto }}</strong>
+                    <small style="display:block;color:var(--muted);">{{ p.especialidad }} {{ p.empresa ? '· ' + p.empresa : '' }}</small>
+                    @if (p.temaCharla) {
+                      <small style="display:block;color:var(--brand);font-weight:700;">Charla: {{ p.temaCharla }}</small>
+                    }
                   </div>
                 </div>
               }
             </div>
+          </div>
+        }
+
+        @if (evento.tiposEntrada && evento.tiposEntrada.length > 0) {
+          <div style="padding-top: 12px; border-top: 1px solid var(--line);">
+            <p style="margin: 0 0 8px;"><strong>Entradas y Tarifas Disponibles</strong></p>
+            <div style="display: grid; gap: 8px;">
+              @for (tipo of evento.tiposEntrada; track tipo.id) {
+                <label style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#f8fafc;border:1px solid var(--line);border-radius:8px;cursor:pointer;">
+                  <span style="display:flex;align-items:center;gap:10px;">
+                    <input type="radio" name="tipoEntrada" [value]="tipo.id" [(ngModel)]="tipoEntradaId" />
+                    <span>
+                      <strong style="color: var(--ink);">{{ tipo.nombre }}</strong>
+                      <small style="display: block; color: var(--muted);">{{ tipo.descripcion || 'Acceso al evento' }} • Cupos: {{ tipo.cuposDisponibles }}</small>
+                    </span>
+                  </span>
+                  <span style="font-weight: 800; color: var(--brand);">{{ tipo.precio > 0 ? (tipo.precio | number: '1.2-2') + ' Bs' : 'GRATIS' }}</span>
+                </label>
+              }
+            </div>
+          </div>
+        }
+
+        @if (disponibilidad(); as disp) {
+          <div style="padding-top: 12px; border-top: 1px solid var(--line);">
+            @if (disp.estaInscrito) {
+              <p class="notice success" style="margin:0 0 12px;">Ya cuentas con una inscripción confirmada en este evento.</p>
+              <div style="padding:12px;border:1px solid var(--line);border-radius:10px;background:#fafcfb;">
+                <strong>¿Asististe a este evento? Califica tu experiencia</strong>
+                <div style="display:flex;gap:6px;margin:10px 0;">
+                  @for (s of [1, 2, 3, 4, 5]; track s) {
+                    <button type="button" (click)="calificacion = s" [style.background]="calificacion >= s ? 'var(--amber)' : '#e7ece8'" style="min-height:34px;padding:4px 10px;">
+                      {{ s }} ★
+                    </button>
+                  }
+                </div>
+                <textarea [(ngModel)]="comentarioEncuesta" rows="2" placeholder="Comparte tu comentario opcional..." style="width:100%;margin-bottom:8px;"></textarea>
+                <button type="button" class="primary" (click)="enviarEncuesta()" [disabled]="procesandoAccion()" style="color:#fff;">
+                  Enviar encuesta
+                </button>
+              </div>
+            } @else if (disp.tieneCupo) {
+              <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap;">
+                <input type="text" [(ngModel)]="codigoCupon" placeholder="¿Tienes un cupón? Ej: BIENVENIDA20" style="flex:1;min-width:200px;text-transform:uppercase;" />
+                <button type="button" (click)="aplicarCupon()">Aplicar cupón</button>
+              </div>
+              @if (validacionCupon(); as vc) {
+                <p [class]="vc.valido ? 'notice success' : 'notice error'" style="margin:0 0 10px;">
+                  {{ vc.mensaje }}
+                  @if (vc.valido) {
+                    — Original: Bs {{ vc.precioOriginal | number: '1.2-2' }} · Descuento: -Bs {{ vc.descuentoAplicado | number: '1.2-2' }} · <strong>Total: Bs {{ vc.precioFinal | number: '1.2-2' }}</strong>
+                  }
+                </p>
+              }
+              <button type="button" class="primary" (click)="inscribirse()" [disabled]="procesandoAccion()" style="color:#fff;">
+                {{ procesandoAccion() ? 'Procesando...' : 'Confirmar inscripción' }}
+              </button>
+            } @else {
+              <p class="notice error" style="margin:0 0 10px;">Aforo completo ({{ disp.cuposOcupados }}/{{ disp.aforoMaximo }}). Puedes anotarte en la lista de espera.</p>
+              @if (posicionWaitlist(); as pos) {
+                <p class="notice success" style="margin:0;">Estás en la lista de espera en posición <strong>#{{ pos }}</strong>.</p>
+              } @else {
+                <button type="button" class="primary" (click)="unirseListaEspera()" [disabled]="procesandoAccion()" style="color:#fff;">
+                  {{ procesandoAccion() ? 'Registrando...' : 'Unirme a lista de espera' }}
+                </button>
+              }
+            }
           </div>
         }
       </div>

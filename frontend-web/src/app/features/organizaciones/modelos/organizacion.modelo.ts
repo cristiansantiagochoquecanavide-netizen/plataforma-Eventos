@@ -3,6 +3,17 @@ export interface Organizacion {
   nombre: string;
   slug: string;
   estado: string;
+  logoUrl?: string | null;
+  colorPrimario?: string | null;
+  colorSecundario?: string | null;
+  lema?: string | null;
+}
+
+export interface ActualizarBrandingSolicitud {
+  logoUrl?: string | null;
+  colorPrimario: string;
+  colorSecundario: string;
+  lema?: string | null;
 }
 
 export interface Membresia {

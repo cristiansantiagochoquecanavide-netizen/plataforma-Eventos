@@ -1,6 +1,11 @@
 <div class="shell">
   <aside class="sidebar">
-    <a class="brand" routerLink="/perfil">eventos<span>.</span></a>
+    <a class="brand" routerLink="/perfil" style="display:flex;align-items:center;gap:10px;">
+      @if (branding.organizacionActiva()?.logoUrl; as logo) {
+        <img [src]="logo" alt="Logo" style="width:28px;height:28px;object-fit:contain;background:#fff;border-radius:6px;padding:2px;" />
+      }
+      <span>{{ branding.organizacionActiva()?.nombre ? branding.organizacionActiva()!.nombre : 'eventos' }}<span>.</span></span>
+    </a>
     <nav>
       <p class="nav-label">Gestion de Usuarios, Seguridad y Auditoria</p>
       <a routerLink="/ayuda" routerLinkActive="active">Ayuda y guías</a>
@@ -28,6 +33,7 @@
       @if (sesion.esAdministrador()) {
         <a routerLink="/grupos" routerLinkActive="active" [appUiPrivilegeVisible]="'groups.menu'">Grupos</a>
         <a routerLink="/privilegios-ui" routerLinkActive="active" [appUiPrivilegeVisible]="'ui-privileges.menu'">Privilegios UI</a>
+        <a routerLink="/branding" routerLinkActive="active">Branding White-Label</a>
       }
       @if (sesion.puedeVerBitacora()) {
         <a routerLink="/bitacora" routerLinkActive="active" [appUiPrivilegeVisible]="'audit.menu'">Bitácora</a>
@@ -40,6 +46,10 @@
       @if (sesion.tieneAccesoEventos()) {
         <a routerLink="/eventos" routerLinkActive="active" [appUiPrivilegeVisible]="'events.menu'">Eventos</a>
         <a routerLink="/categorias" routerLinkActive="active" [appUiPrivilegeVisible]="'categories.menu'">Categorias</a>
+        <a routerLink="/ponentes" routerLinkActive="active">Ponentes (Speakers)</a>
+        <a routerLink="/cupones" routerLinkActive="active">Cupones de descuento</a>
+        <a routerLink="/lista-espera" routerLinkActive="active">Lista de espera</a>
+        <a routerLink="/encuestas" routerLinkActive="active">Encuestas + IA</a>
       }
       @if (sesion.puedeGestionarNotificaciones()) {
         <a routerLink="/notificaciones" routerLinkActive="active">Notificaciones y recordatorios</a>

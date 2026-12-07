@@ -131,6 +131,30 @@ public class OrganizacionService {
         MembresiaOrganizacion membresia = membresias.findById(clave).orElseThrow(() -> new ExcepcionNoEncontrado("Membresia no encontrada"));
         if (activo) membresia.activar(); else membresia.inactivar();
     }
+    @Transactional(readOnly = true)
+    public OrganizacionRespuesta obtenerBrandingActivo(org.springframework.security.core.Authentication auth, jakarta.servlet.http.HttpServletRequest request) {
+        Organizacion organizacion = contexto.resolver(auth, request);
+        return OrganizacionRespuesta.desde(organizacion);
+    }
+
+    @Transactional
+    @com.plataformaeventos.audit.servicio.OperacionAuditable(modulo = "ORGANIZACIONES", entidad = "BRANDING", accion = "ACTUALIZAR")
+    public OrganizacionRespuesta actualizarBranding(com.plataformaeventos.organizaciones.dto.ActualizarBrandingSolicitud solicitud,
+                                                    org.springframework.security.core.Authentication auth,
+                                                    jakarta.servlet.http.HttpServletRequest request) {
+        Organizacion organizacion = contexto.resolver(auth, request);
+        if (!contexto.esAdministrador(auth, request)) {
+            throw new ExcepcionNoAutorizado("Solo un administrador puede actualizar el branding de la organizacion");
+        }
+        organizacion.actualizarBranding(
+                solicitud.logoUrl(),
+                solicitud.colorPrimario(),
+                solicitud.colorSecundario(),
+                solicitud.lema()
+        );
+        return OrganizacionRespuesta.desde(organizaciones.save(organizacion));
+    }
+
     private Set<Rol> resolverRoles(Set<String> nombres) {
         Set<String> solicitados = nombres == null || nombres.isEmpty() ? Set.of("PARTICIPANTE") : nombres.stream().map(s -> s.trim().toUpperCase()).collect(java.util.stream.Collectors.toSet());
         if (solicitados.contains(ROL_SAAS_ADMINISTRADOR)) throw new IllegalArgumentException("SAAS_ADMINISTRADOR no puede asignarse como rol de membresia");
