@@ -24,8 +24,8 @@ import { OrganizacionesService } from './servicios/organizaciones.service';
 
         <form (ngSubmit)="guardar()" class="form-grid" style="display:grid;gap:14px;">
           <label>
-            URL del logotipo (PNG/JPG/SVG)
-            <input type="url" name="logoUrl" [(ngModel)]="logoUrl" placeholder="https://ejemplo.com/logo.png" />
+            URL o ruta local del logotipo (PNG/JPG/SVG)
+            <input type="text" name="logoUrl" [(ngModel)]="logoUrl" placeholder="/branding/logo-principal.svg" />
           </label>
 
           <label>
